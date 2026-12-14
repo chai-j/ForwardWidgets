@@ -87,9 +87,9 @@
     {
       "id": "chai.huangguoai",
       "title": "黄果短剧",
-      "description": "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与播放；支持从 huangguo88.pages.dev 自动抓线及自定义域名。",
+      "description": "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与播放；支持 huangguo88.pages.dev 自动抓线、HTTP 解密代理与内置 AES 解密。",
       "requiredVersion": "0.0.6",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "author": "chai-j",
       "url": "https://raw.githubusercontent.com/chai-j/ForwardWidgets/master/widgets/huangguoai.js"
     }

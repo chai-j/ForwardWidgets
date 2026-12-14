@@ -1,9 +1,9 @@
 var WidgetMetadata = {
   id: "chai.huangguoai",
   title: "黄果短剧",
-  version: "1.2.0",
+  version: "1.3.0",
   requiredVersion: "0.0.6",
-  description: "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与播放；支持从 huangguo88.pages.dev 自动抓线及自定义域名。",
+  description: "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与播放；支持 huangguo88.pages.dev 自动抓线、HTTP 解密代理与内置 AES 解密。",
   author: "chai-j",
   site: "https://huangguoai.com",
   detailCacheDuration: 300,
@@ -29,11 +29,24 @@ var WidgetMetadata = {
       placeholders: [{ title: "留空则按上方选择；例：https://huangguoai.com", value: "" }]
     },
     {
+      name: "coverMode",
+      title: "封面处理方式",
+      type: "enumeration",
+      value: "url",
+      description: "默认直返原图（极速）；若自建了解密代理可选 HTTP 代理模式正常显示封面；如果客户端支持 data:image Base64 也可切到内置 AES 解密。",
+      enumOptions: [
+        { title: "默认直返原图网址（极速）", value: "url" },
+        { title: "HTTP 解密代理（填下方代理前缀）", value: "proxy" },
+        { title: "内置 AES 解密转 Base64（备用）", value: "decrypt" }
+      ]
+    },
+    {
       name: "coverProxyUrl",
-      title: "封面解密代理（可选）",
+      title: "封面解密代理前缀",
       type: "input",
-      description: "黄果图床原生为 AES 加密二进制流，Rex 仅支持标准 HTTP(S) 图片。留空则快速直返原地址（客户端无法显示加密封面）；若自建了 HTTP 解密代理可填前缀（如 https://your-worker.workers.dev/?url=）。",
-      placeholders: [{ title: "留空跳过代理；例：https://your-worker.workers.dev/?url=", value: "" }]
+      description: "仅「HTTP 解密代理」模式生效，支持前缀拼接或 {url} 占位符（例：https://your-worker.workers.dev/?url=）。",
+      placeholders: [{ title: "https://your-worker.workers.dev/?url=", value: "" }],
+      belongTo: { paramName: "coverMode", value: ["proxy"] }
     }
   ],
   modules: [
@@ -195,20 +208,232 @@ var FALLBACK_ORIGINS = [
   "https://d2prlw64zv3q3a.cloudfront.net",
   "https://huangguoai.com"
 ];
+var COVER_AES_KEY = "f5d965df75336270";
+var COVER_AES_IV = "97b60394abc2fbe1";
+var IMAGE_HOST_HINT = /\.(hfdqcn\.cn|eisees\.com|aluxvl\.cn)$/i;
+var B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+var B64_LOOKUP = new Int16Array(128).fill(-1);
+for (let i = 0; i < B64_CHARS.length; i++) B64_LOOKUP[B64_CHARS.charCodeAt(i)] = i;
 
-function effectiveCoverProxy(params) {
-  let proxy = params && params.coverProxyUrl != null ? String(params.coverProxyUrl).trim() : null;
-  if (proxy === null) {
+var AES_SBOX = new Uint8Array([
+  0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+  0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+  0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+  0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+  0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+  0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+  0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+  0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+  0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+  0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+  0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+  0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+  0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+  0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+  0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+  0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+]);
+var AES_INV_SBOX = new Uint8Array(256);
+for (let i = 0; i < 256; i++) AES_INV_SBOX[AES_SBOX[i]] = i;
+
+var AES_MUL9 = new Uint8Array(256);
+var AES_MUL11 = new Uint8Array(256);
+var AES_MUL13 = new Uint8Array(256);
+var AES_MUL14 = new Uint8Array(256);
+function gfMul(a, b) {
+  let p = 0;
+  for (let i = 0; i < 8; i++) {
+    if (b & 1) p ^= a;
+    const hi = a & 0x80;
+    a = (a << 1) & 0xff;
+    if (hi) a ^= 0x1b;
+    b >>= 1;
+  }
+  return p;
+}
+for (let i = 0; i < 256; i++) {
+  AES_MUL9[i] = gfMul(i, 9);
+  AES_MUL11[i] = gfMul(i, 11);
+  AES_MUL13[i] = gfMul(i, 13);
+  AES_MUL14[i] = gfMul(i, 14);
+}
+var COVER_ROUND_KEYS = expandAesKey(COVER_AES_KEY);
+
+function expandAesKey(keyStr) {
+  const w = new Uint8Array(176);
+  for (let i = 0; i < 16; i++) w[i] = keyStr.charCodeAt(i);
+  const rcon = [0, 1, 2, 4, 8, 16, 32, 64, 128, 27, 54];
+  for (let i = 4; i < 44; i++) {
+    let t0 = w[(i - 1) * 4];
+    let t1 = w[(i - 1) * 4 + 1];
+    let t2 = w[(i - 1) * 4 + 2];
+    let t3 = w[(i - 1) * 4 + 3];
+    if (i % 4 === 0) {
+      const tmp = AES_SBOX[t1];
+      t1 = AES_SBOX[t2];
+      t2 = AES_SBOX[t3];
+      t3 = AES_SBOX[t0];
+      t0 = tmp ^ rcon[i >> 2];
+    }
+    w[i * 4] = w[(i - 4) * 4] ^ t0;
+    w[i * 4 + 1] = w[(i - 4) * 4 + 1] ^ t1;
+    w[i * 4 + 2] = w[(i - 4) * 4 + 2] ^ t2;
+    w[i * 4 + 3] = w[(i - 4) * 4 + 3] ^ t3;
+  }
+  return w;
+}
+
+function decryptAesCbcNoPad(cipher, rk, ivStr) {
+  const len = cipher.length;
+  const fullBlocks = len & ~15;
+  const out = new Uint8Array(len);
+  let prev0 = ivStr.charCodeAt(0), prev1 = ivStr.charCodeAt(1), prev2 = ivStr.charCodeAt(2), prev3 = ivStr.charCodeAt(3);
+  let prev4 = ivStr.charCodeAt(4), prev5 = ivStr.charCodeAt(5), prev6 = ivStr.charCodeAt(6), prev7 = ivStr.charCodeAt(7);
+  let prev8 = ivStr.charCodeAt(8), prev9 = ivStr.charCodeAt(9), prev10 = ivStr.charCodeAt(10), prev11 = ivStr.charCodeAt(11);
+  let prev12 = ivStr.charCodeAt(12), prev13 = ivStr.charCodeAt(13), prev14 = ivStr.charCodeAt(14), prev15 = ivStr.charCodeAt(15);
+
+  for (let off = 0; off < fullBlocks; off += 16) {
+    const c0 = cipher[off], c1 = cipher[off + 1], c2 = cipher[off + 2], c3 = cipher[off + 3];
+    const c4 = cipher[off + 4], c5 = cipher[off + 5], c6 = cipher[off + 6], c7 = cipher[off + 7];
+    const c8 = cipher[off + 8], c9 = cipher[off + 9], c10 = cipher[off + 10], c11 = cipher[off + 11];
+    const c12 = cipher[off + 12], c13 = cipher[off + 13], c14 = cipher[off + 14], c15 = cipher[off + 15];
+
+    let s0 = c0 ^ rk[160], s1 = c1 ^ rk[161], s2 = c2 ^ rk[162], s3 = c3 ^ rk[163];
+    let s4 = c4 ^ rk[164], s5 = c5 ^ rk[165], s6 = c6 ^ rk[166], s7 = c7 ^ rk[167];
+    let s8 = c8 ^ rk[168], s9 = c9 ^ rk[169], s10 = c10 ^ rk[170], s11 = c11 ^ rk[171];
+    let s12 = c12 ^ rk[172], s13 = c13 ^ rk[173], s14 = c14 ^ rk[174], s15 = c15 ^ rk[175];
+
+    for (let r = 9; r >= 1; r--) {
+      const k = r * 16;
+      const t0 = AES_INV_SBOX[s0] ^ rk[k], t1 = AES_INV_SBOX[s13] ^ rk[k + 1], t2 = AES_INV_SBOX[s10] ^ rk[k + 2], t3 = AES_INV_SBOX[s7] ^ rk[k + 3];
+      const t4 = AES_INV_SBOX[s4] ^ rk[k + 4], t5 = AES_INV_SBOX[s1] ^ rk[k + 5], t6 = AES_INV_SBOX[s14] ^ rk[k + 6], t7 = AES_INV_SBOX[s11] ^ rk[k + 7];
+      const t8 = AES_INV_SBOX[s8] ^ rk[k + 8], t9 = AES_INV_SBOX[s5] ^ rk[k + 9], t10 = AES_INV_SBOX[s2] ^ rk[k + 10], t11 = AES_INV_SBOX[s15] ^ rk[k + 11];
+      const t12 = AES_INV_SBOX[s12] ^ rk[k + 12], t13 = AES_INV_SBOX[s9] ^ rk[k + 13], t14 = AES_INV_SBOX[s6] ^ rk[k + 14], t15 = AES_INV_SBOX[s3] ^ rk[k + 15];
+
+      s0 = AES_MUL14[t0] ^ AES_MUL11[t1] ^ AES_MUL13[t2] ^ AES_MUL9[t3];
+      s1 = AES_MUL9[t0] ^ AES_MUL14[t1] ^ AES_MUL11[t2] ^ AES_MUL13[t3];
+      s2 = AES_MUL13[t0] ^ AES_MUL9[t1] ^ AES_MUL14[t2] ^ AES_MUL11[t3];
+      s3 = AES_MUL11[t0] ^ AES_MUL13[t1] ^ AES_MUL9[t2] ^ AES_MUL14[t3];
+
+      s4 = AES_MUL14[t4] ^ AES_MUL11[t5] ^ AES_MUL13[t6] ^ AES_MUL9[t7];
+      s5 = AES_MUL9[t4] ^ AES_MUL14[t5] ^ AES_MUL11[t6] ^ AES_MUL13[t7];
+      s6 = AES_MUL13[t4] ^ AES_MUL9[t5] ^ AES_MUL14[t6] ^ AES_MUL11[t7];
+      s7 = AES_MUL11[t4] ^ AES_MUL13[t5] ^ AES_MUL9[t6] ^ AES_MUL14[t7];
+
+      s8 = AES_MUL14[t8] ^ AES_MUL11[t9] ^ AES_MUL13[t10] ^ AES_MUL9[t11];
+      s9 = AES_MUL9[t8] ^ AES_MUL14[t9] ^ AES_MUL11[t10] ^ AES_MUL13[t11];
+      s10 = AES_MUL13[t8] ^ AES_MUL9[t9] ^ AES_MUL14[t10] ^ AES_MUL11[t11];
+      s11 = AES_MUL11[t8] ^ AES_MUL13[t9] ^ AES_MUL9[t10] ^ AES_MUL14[t11];
+
+      s12 = AES_MUL14[t12] ^ AES_MUL11[t13] ^ AES_MUL13[t14] ^ AES_MUL9[t15];
+      s13 = AES_MUL9[t12] ^ AES_MUL14[t13] ^ AES_MUL11[t14] ^ AES_MUL13[t15];
+      s14 = AES_MUL13[t12] ^ AES_MUL9[t13] ^ AES_MUL14[t14] ^ AES_MUL11[t15];
+      s15 = AES_MUL11[t12] ^ AES_MUL13[t13] ^ AES_MUL9[t14] ^ AES_MUL14[t15];
+    }
+
+    out[off] = AES_INV_SBOX[s0] ^ rk[0] ^ prev0;
+    out[off + 1] = AES_INV_SBOX[s13] ^ rk[1] ^ prev1;
+    out[off + 2] = AES_INV_SBOX[s10] ^ rk[2] ^ prev2;
+    out[off + 3] = AES_INV_SBOX[s7] ^ rk[3] ^ prev3;
+    out[off + 4] = AES_INV_SBOX[s4] ^ rk[4] ^ prev4;
+    out[off + 5] = AES_INV_SBOX[s1] ^ rk[5] ^ prev5;
+    out[off + 6] = AES_INV_SBOX[s14] ^ rk[6] ^ prev6;
+    out[off + 7] = AES_INV_SBOX[s11] ^ rk[7] ^ prev7;
+    out[off + 8] = AES_INV_SBOX[s8] ^ rk[8] ^ prev8;
+    out[off + 9] = AES_INV_SBOX[s5] ^ rk[9] ^ prev9;
+    out[off + 10] = AES_INV_SBOX[s2] ^ rk[10] ^ prev10;
+    out[off + 11] = AES_INV_SBOX[s15] ^ rk[11] ^ prev11;
+    out[off + 12] = AES_INV_SBOX[s12] ^ rk[12] ^ prev12;
+    out[off + 13] = AES_INV_SBOX[s9] ^ rk[13] ^ prev13;
+    out[off + 14] = AES_INV_SBOX[s6] ^ rk[14] ^ prev14;
+    out[off + 15] = AES_INV_SBOX[s3] ^ rk[15] ^ prev15;
+
+    prev0 = c0; prev1 = c1; prev2 = c2; prev3 = c3;
+    prev4 = c4; prev5 = c5; prev6 = c6; prev7 = c7;
+    prev8 = c8; prev9 = c9; prev10 = c10; prev11 = c11;
+    prev12 = c12; prev13 = c13; prev14 = c14; prev15 = c15;
+  }
+  for (let i = fullBlocks; i < len; i++) out[i] = cipher[i];
+  return out;
+}
+
+function base64ToBytes(b64) {
+  const clean = String(b64 || "").replace(/[\r\n\s]/g, "");
+  if (!clean) return new Uint8Array(0);
+  let pad = 0;
+  if (clean.endsWith("==")) pad = 2;
+  else if (clean.endsWith("=")) pad = 1;
+  const outLen = Math.max(0, ((clean.length * 3) >> 2) - pad);
+  const out = new Uint8Array(outLen);
+  let o = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = B64_LOOKUP[clean.charCodeAt(i) & 127];
+    const b = B64_LOOKUP[clean.charCodeAt(i + 1) & 127];
+    const c = clean.charCodeAt(i + 2) === 61 ? 0 : B64_LOOKUP[clean.charCodeAt(i + 2) & 127];
+    const d = clean.charCodeAt(i + 3) === 61 ? 0 : B64_LOOKUP[clean.charCodeAt(i + 3) & 127];
+    if (a < 0 || b < 0 || c < 0 || d < 0) break;
+    const triple = (a << 18) | (b << 12) | (c << 6) | d;
+    if (o < outLen) out[o++] = (triple >> 16) & 0xff;
+    if (o < outLen) out[o++] = (triple >> 8) & 0xff;
+    if (o < outLen) out[o++] = triple & 0xff;
+  }
+  return out;
+}
+
+function bytesToBase64(bytes) {
+  const len = bytes.length;
+  const chunks = [];
+  for (let i = 0; i < len; i += 3) {
+    const b0 = bytes[i];
+    const has1 = i + 1 < len;
+    const has2 = i + 2 < len;
+    const b1 = has1 ? bytes[i + 1] : 0;
+    const b2 = has2 ? bytes[i + 2] : 0;
+    const n = (b0 << 16) | (b1 << 8) | b2;
+    chunks.push(
+      B64_CHARS[(n >> 18) & 63] +
+      B64_CHARS[(n >> 12) & 63] +
+      (has1 ? B64_CHARS[(n >> 6) & 63] : "=") +
+      (has2 ? B64_CHARS[n & 63] : "=")
+    );
+  }
+  return chunks.join("");
+}
+
+function detectImageMime(bytes, fallbackUrl) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
+  if (bytes.length >= 3 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "image/gif";
+  const path = String(fallbackUrl || "").split("?")[0].toLowerCase();
+  if (path.endsWith(".png")) return "image/png";
+  if (path.endsWith(".webp")) return "image/webp";
+  return "";
+}
+
+function hostOf(url) {
+  const m = /^https?:\/\/([^/:]+)/i.exec(String(url || ""));
+  return m ? m[1] : "";
+}
+
+function effectiveCoverConfig(params) {
+  let mode = String(params && params.coverMode ? params.coverMode : "").trim();
+  let proxy = String(params && params.coverProxyUrl ? params.coverProxyUrl : "").trim();
+  if (!mode) {
     try {
-      const saved = Widget.storage.get("huangguoai:cover_proxy");
-      if (typeof saved === "string") proxy = saved;
+      const saved = Widget.storage.get("huangguoai:cover_cfg");
+      if (saved && typeof saved === "object") {
+        mode = String(saved.coverMode || "url");
+        if (!proxy && saved.coverProxyUrl) proxy = String(saved.coverProxyUrl);
+      }
     } catch (e) { /* 忽略 */ }
   } else {
     try {
-      Widget.storage.set("huangguoai:cover_proxy", proxy);
+      Widget.storage.set("huangguoai:cover_cfg", { coverMode: mode, coverProxyUrl: proxy });
     } catch (e) { /* 忽略 */ }
   }
-  return proxy || "";
+  return { coverMode: mode || "url", coverProxyUrl: proxy };
 }
 
 function applyCoverProxy(url, proxyTpl) {
@@ -218,11 +443,37 @@ function applyCoverProxy(url, proxyTpl) {
   return tpl + encodeURIComponent(url);
 }
 
-function resolveCoverUrl(rawUrl, base, params) {
+async function resolveCoverUrl(rawUrl, base, params) {
   const url = normalizeCoverUrl(rawUrl, base);
   if (!url) return "";
-  const proxy = effectiveCoverProxy(params);
-  return proxy ? applyCoverProxy(url, proxy) : url;
+  const cfg = effectiveCoverConfig(params);
+  if (cfg.coverMode === "proxy") return applyCoverProxy(url, cfg.coverProxyUrl);
+  if (cfg.coverMode !== "decrypt" || !IMAGE_HOST_HINT.test(hostOf(url))) return url;
+  try {
+    const res = await Widget.http.request({
+      url: url,
+      method: "GET",
+      timeout: 6,
+      decodable: false,
+      base64Data: true,
+      headers: {
+        "Referer": base + "/",
+        "User-Agent": "Mozilla/5.0 (compatible; RexHuangGuo/1.0)"
+      }
+    });
+    const rawB64 = typeof res?.data === "string" ? res.data : "";
+    if (!rawB64) return url;
+    const cipher = base64ToBytes(rawB64);
+    if (!cipher.length) return url;
+    const plainMime = detectImageMime(cipher, "");
+    if (plainMime) return "data:" + plainMime + ";base64," + rawB64.replace(/[\r\n\s]/g, "");
+    const plain = decryptAesCbcNoPad(cipher, COVER_ROUND_KEYS, COVER_AES_IV);
+    const mime = detectImageMime(plain, url);
+    if (!mime) return url;
+    return "data:" + mime + ";base64," + bytesToBase64(plain);
+  } catch (e) {
+    return url;
+  }
 }
 
 function normalizeCoverUrl(value, base) {
@@ -471,9 +722,18 @@ async function mapPool(items, limit, fn) {
   return out;
 }
 
-function buildCards(items, base, params) {
+async function buildCards(items, base, params) {
   if (!Array.isArray(items) || !items.length) return [];
-  return items.map(item => toCard(item, base, resolveCoverUrl(item.cover, base, params)));
+  const cfg = effectiveCoverConfig(params);
+  if (cfg.coverMode === "decrypt") {
+    const covers = await mapPool(items, 8, item => resolveCoverUrl(item.cover, base, params));
+    return items.map((item, i) => toCard(item, base, covers[i]));
+  }
+  return items.map(item => {
+    const url = normalizeCoverUrl(item.cover, base);
+    const out = cfg.coverMode === "proxy" && url ? applyCoverProxy(url, cfg.coverProxyUrl) : url;
+    return toCard(item, base, out);
+  });
 }
 
 async function loadDiscover(params) {
@@ -564,7 +824,7 @@ async function loadDetail(link) {
   const detail = await requestJson(base + "/api/videos/" + videoId);
   if (!detail || !detail.id) throw new Error("没有找到这部短剧");
 
-  const coverUrl = resolveCoverUrl(detail.cover, base, {});
+  const coverUrl = await resolveCoverUrl(detail.cover, base, {});
   const rawEpisodes = Array.isArray(detail.episodes) && detail.episodes.length
     ? detail.episodes
     : [{ ep_num: 1, title: "第1集", duration: detail.duration }];
