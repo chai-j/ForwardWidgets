@@ -1,6 +1,6 @@
 {
   "title": "chai-j 视频模块聚合",
-  "description": "由 chai-j 维护的 9 个 Forward 自定义模块",
+  "description": "由 chai-j 维护的 10 个 Forward 自定义模块",
   "icon": "https://raw.githubusercontent.com/chai-j/ForwardWidgets/master/icon.png",
   "widgets": [
     {
@@ -83,6 +83,15 @@
       "version": "2.4.0",
       "author": "chai-j",
       "url": "https://raw.githubusercontent.com/chai-j/ForwardWidgets/master/widgets/tvbox-nsfw.js"
+    },
+    {
+      "id": "chai.huangguoai",
+      "title": "黄果短剧",
+      "description": "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与高清在线播放，内置封面 AES 解密。",
+      "requiredVersion": "0.0.6",
+      "version": "1.0.0",
+      "author": "chai-j",
+      "url": "https://raw.githubusercontent.com/chai-j/ForwardWidgets/master/widgets/huangguoai.js"
     }
   ]
 }
