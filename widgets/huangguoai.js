@@ -1,34 +1,59 @@
 var WidgetMetadata = {
   id: "chai.huangguoai",
   title: "黄果短剧",
-  version: "1.0.0",
+  version: "1.1.0",
   requiredVersion: "0.0.6",
-  description: "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与高清在线播放，内置封面 AES 解密。",
+  description: "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与播放；支持从 huangguo88.pages.dev 动态抓线及自定义域名。",
   author: "chai-j",
   site: "https://huangguoai.com",
   detailCacheDuration: 300,
   globalParams: [
     {
-      name: "decryptCover",
-      title: "封面解密",
+      name: "baseUrl",
+      title: "线路选择",
       type: "enumeration",
-      value: "on",
-      description: "黄果短剧图床使用 AES 加密。开启会实时解密并显示真实封面；若网络较慢可关闭。",
+      value: "auto",
+      description: "默认自动从地址发布页抓取并检测最新可用域名；若下方填了自定义域名则优先使用自定义。",
       enumOptions: [
-        { title: "开启（显示真实封面）", value: "on" },
-        { title: "关闭（无封面极速模式）", value: "off" }
+        { title: "🔄 自动从发布页抓线（推荐）", value: "auto" },
+        { title: "海外主站（huangguoai.com）", value: "https://huangguoai.com" },
+        { title: "CloudFront 高速 1", value: "https://d2f1636icqru0f.cloudfront.net" },
+        { title: "CloudFront 高速 2", value: "https://d2prlw64zv3q3a.cloudfront.net" }
       ]
     },
     {
-      name: "baseUrl",
-      title: "线路域名",
+      name: "customBaseUrl",
+      title: "自定义线路地址",
+      type: "input",
+      description: "可选，填写后优先级高于上方线路选择（支持填发布页里任意可用网址，如 https://thu.yvpasnlo.cc）。",
+      placeholders: [{ title: "留空则按上方选择；例：https://huangguoai.com", value: "" }]
+    },
+    {
+      name: "publishPageUrl",
+      title: "地址发布页",
+      type: "input",
+      description: "自动抓线使用的地址发布页网址，默认 https://huangguo88.pages.dev。",
+      placeholders: [{ title: "https://huangguo88.pages.dev", value: "https://huangguo88.pages.dev" }]
+    },
+    {
+      name: "coverMode",
+      title: "封面加载方式",
       type: "enumeration",
-      value: "https://huangguoai.com",
-      description: "默认使用主站域名；如遇阻断可切换大陆备用地址。",
+      value: "url",
+      description: "黄果图床原生为 AES 加密二进制图，Rex 原生控件仅支持标准 HTTP(S) 图片。建议保持默认或配合外部解密代理地址使用。",
       enumOptions: [
-        { title: "海外主站（huangguoai.com）", value: "https://huangguoai.com" },
-        { title: "大陆备用（th2i7.yvpasnlo.cc）", value: "https://th2i7.yvpasnlo.cc" }
+        { title: "默认直返地址（极速，原生端暂不解加密图）", value: "url" },
+        { title: "HTTP 解密代理（填下方代理前缀可正常显图）", value: "proxy" },
+        { title: "实验：模块内 AES 转 Base64（较慢且仅部分端支持）", value: "decrypt" }
       ]
+    },
+    {
+      name: "coverProxyUrl",
+      title: "封面解密代理前缀",
+      type: "input",
+      description: "仅「HTTP 解密代理」模式生效，支持前缀拼接或包含 {url} 占位符（例：https://your-worker.workers.dev/?url=）。",
+      placeholders: [{ title: "https://your-worker.workers.dev/?url=", value: "" }],
+      belongTo: { paramName: "coverMode", value: ["proxy"] }
     }
   ],
   modules: [
@@ -183,6 +208,13 @@ var WidgetMetadata = {
 };
 
 var DEFAULT_BASE_URL = "https://huangguoai.com";
+var DEFAULT_PUBLISH_URL = "https://huangguo88.pages.dev";
+var BASE_CACHE_MS = 30 * 60 * 1000;
+var FALLBACK_ORIGINS = [
+  "https://d2f1636icqru0f.cloudfront.net",
+  "https://d2prlw64zv3q3a.cloudfront.net",
+  "https://huangguoai.com"
+];
 var COVER_AES_KEY = "f5d965df75336270";
 var COVER_AES_IV = "97b60394abc2fbe1";
 var IMAGE_HOST_HINT = /\.(hfdqcn\.cn|eisees\.com|aluxvl\.cn)$/i;
@@ -392,14 +424,38 @@ function hostOf(url) {
   return m ? m[1] : "";
 }
 
-function shouldDecryptCover(url, params) {
-  if (params && String(params.decryptCover || "on") === "off") return false;
-  return IMAGE_HOST_HINT.test(hostOf(url));
+function effectiveCoverConfig(params) {
+  let mode = String(params && params.coverMode ? params.coverMode : "").trim();
+  let proxy = String(params && params.coverProxyUrl ? params.coverProxyUrl : "").trim();
+  if (!mode) {
+    try {
+      const saved = Widget.storage.get("huangguoai:cover_cfg");
+      if (saved && typeof saved === "object") {
+        mode = String(saved.coverMode || "url");
+        if (!proxy && saved.coverProxyUrl) proxy = String(saved.coverProxyUrl);
+      }
+    } catch (e) { /* 忽略 */ }
+  } else {
+    try {
+      Widget.storage.set("huangguoai:cover_cfg", { coverMode: mode, coverProxyUrl: proxy });
+    } catch (e) { /* 忽略 */ }
+  }
+  return { coverMode: mode || "url", coverProxyUrl: proxy };
+}
+
+function applyCoverProxy(url, proxyTpl) {
+  const tpl = String(proxyTpl || "").trim();
+  if (!tpl) return url;
+  if (tpl.indexOf("{url}") >= 0) return tpl.split("{url}").join(encodeURIComponent(url));
+  return tpl + encodeURIComponent(url);
 }
 
 async function resolveCoverUrl(rawUrl, base, params) {
   const url = normalizeCoverUrl(rawUrl, base);
-  if (!url || !shouldDecryptCover(url, params)) return url;
+  if (!url) return "";
+  const cfg = effectiveCoverConfig(params);
+  if (cfg.coverMode === "proxy") return applyCoverProxy(url, cfg.coverProxyUrl);
+  if (cfg.coverMode !== "decrypt" || !IMAGE_HOST_HINT.test(hostOf(url))) return url;
   try {
     const res = await Widget.http.request({
       url: url,
@@ -416,7 +472,6 @@ async function resolveCoverUrl(rawUrl, base, params) {
     if (!rawB64) return url;
     const cipher = base64ToBytes(rawB64);
     if (!cipher.length) return url;
-    // Plaintext CDN images pass through untouched without re-encoding.
     const plainMime = detectImageMime(cipher, "");
     if (plainMime) return "data:" + plainMime + ";base64," + rawB64.replace(/[\r\n\s]/g, "");
     const plain = decryptAesCbcNoPad(cipher, COVER_ROUND_KEYS, COVER_AES_IV);
@@ -437,9 +492,119 @@ function normalizeCoverUrl(value, base) {
   return raw;
 }
 
-function resolveBaseUrl(params) {
-  const picked = String(params && params.baseUrl ? params.baseUrl : DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
-  return /^https?:\/\//i.test(picked) ? picked : DEFAULT_BASE_URL;
+function normalizeOrigin(raw) {
+  let s = String(raw || "").trim();
+  if (!s) return "";
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  const m = /^(https?:\/\/[^/?#\s]+)/i.exec(s);
+  return m ? m[1].replace(/\/+$/, "") : "";
+}
+
+function parseQuotedStrings(block) {
+  const out = [];
+  const re = /['"]([^'"\r\n]+)['"]/g;
+  let m;
+  while ((m = re.exec(block)) !== null) {
+    const val = String(m[1] || "").trim();
+    if (val) out.push(val);
+  }
+  return out;
+}
+
+function extractCandidatesFromPublishJs(jsText) {
+  const text = String(jsText || "");
+  const arrayByName = name => {
+    const m = new RegExp("var\\s+" + name + "\\s*=\\s*\\[([\\s\\S]*?)\\]", "m").exec(text);
+    return m ? parseQuotedStrings(m[1]) : [];
+  };
+  const highSpeed = arrayByName("highSpeedUrls").map(normalizeOrigin).filter(Boolean);
+  const forever = arrayByName("foreverUrls").map(normalizeOrigin).filter(Boolean);
+  const subdomains = arrayByName("subdomains");
+  const domains = arrayByName("urls").map(u => String(u || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, "").trim()).filter(Boolean);
+  const dynamic = [];
+  if (subdomains.length && domains.length) {
+    for (let i = 0; i < Math.min(subdomains.length, 4); i++) {
+      for (let j = 0; j < domains.length; j++) {
+        const sub = subdomains[(i + j) % subdomains.length].replace(/[^a-z0-9-]/gi, "");
+        if (sub) dynamic.push(normalizeOrigin("https://" + sub + "." + domains[j]));
+      }
+    }
+  }
+  const combined = highSpeed.concat(forever, dynamic, FALLBACK_ORIGINS);
+  const seen = {};
+  return combined.filter(u => {
+    if (!u || seen[u]) return false;
+    seen[u] = true;
+    return true;
+  });
+}
+
+async function requestText(url, timeout) {
+  const res = await Widget.http.request({
+    url: url,
+    method: "GET",
+    timeout: timeout || 8,
+    decodable: false,
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; RexHuangGuo/1.0)" }
+  });
+  return typeof res?.data === "string" ? res.data : String(res?.data || "");
+}
+
+async function fetchPublishCandidates(publishUrl) {
+  const pubOrigin = normalizeOrigin(publishUrl) || DEFAULT_PUBLISH_URL;
+  const html = await requestText(pubOrigin + "/", 8);
+  const m = /<script[^>]+src=["']([^"']*publish\.js[^"']*)["']/i.exec(html);
+  const scriptPath = m ? m[1] : "publish.js";
+  const scriptUrl = /^https?:\/\//i.test(scriptPath)
+    ? scriptPath
+    : pubOrigin + (scriptPath.indexOf("/") === 0 ? "" : "/") + scriptPath;
+  const jsText = await requestText(scriptUrl, 8);
+  return extractCandidatesFromPublishJs(jsText);
+}
+
+async function probeOrigin(origin) {
+  try {
+    const data = await requestJson(origin + "/api/site/categories/video", { timeout: 6 });
+    return Boolean(data && Array.isArray(data.items));
+  } catch (e) {
+    return false;
+  }
+}
+
+async function resolveBaseUrl(params) {
+  const custom = normalizeOrigin(params && params.customBaseUrl);
+  if (custom) return custom;
+
+  const explicit = String(params && params.baseUrl ? params.baseUrl : "auto").trim();
+  if (explicit && explicit !== "auto") {
+    return normalizeOrigin(explicit) || DEFAULT_BASE_URL;
+  }
+
+  const pubUrl = normalizeOrigin(params && params.publishPageUrl) || DEFAULT_PUBLISH_URL;
+  const cacheKey = "huangguoai:auto_base:" + pubUrl;
+  try {
+    const hit = Widget.storage.get(cacheKey);
+    if (hit && hit.savedAt && Date.now() - hit.savedAt < BASE_CACHE_MS && hit.origin) {
+      return hit.origin;
+    }
+  } catch (e) { /* 忽略 */ }
+
+  let candidates = FALLBACK_ORIGINS.slice();
+  try {
+    const fetched = await fetchPublishCandidates(pubUrl);
+    if (fetched.length) candidates = fetched;
+  } catch (e) {
+    console.log("发布页抓取失败，回退内置线路", e && e.message ? e.message : "");
+  }
+
+  for (let i = 0; i < candidates.length; i++) {
+    const ok = await probeOrigin(candidates[i]);
+    if (ok) {
+      try { Widget.storage.set(cacheKey, { savedAt: Date.now(), origin: candidates[i] }); } catch (e) { /* 忽略 */ }
+      return candidates[i];
+    }
+  }
+  return DEFAULT_BASE_URL;
 }
 
 function pageNumber(value) {
@@ -530,7 +695,7 @@ function toCard(raw, base, coverUrl) {
   if (subParts.length) card.subtitle = subParts.join(" · ");
   if (coverUrl) {
     card.posterPath = coverUrl;
-    card.coverUrl = coverUrl;
+    if (coverUrl.indexOf("data:") !== 0) card.coverUrl = coverUrl;
   }
   const desc = String(raw.description || "").trim();
   if (desc) card.description = desc.slice(0, 500);
@@ -573,7 +738,7 @@ async function buildCards(items, base, params) {
 
 async function loadDiscover(params) {
   params = params || {};
-  const base = resolveBaseUrl(params);
+  const base = await resolveBaseUrl(params);
   const page = pageNumber(params.page);
   const category = String(params.category || "").trim();
   const sortBy = String(params.sort_by || "popular").trim();
@@ -596,7 +761,7 @@ async function loadRanks(params) {
   params = params || {};
   const page = pageNumber(params.page);
   if (page > 1) return [];
-  const base = resolveBaseUrl(params);
+  const base = await resolveBaseUrl(params);
   const rankType = String(params.rankType || "hot").trim() || "hot";
   const data = await requestJson(base + "/api/ranks/" + encodeURIComponent(rankType));
   return buildCards(data && data.items ? data.items : [], base, params);
@@ -604,7 +769,7 @@ async function loadRanks(params) {
 
 async function loadTopic(params) {
   params = params || {};
-  const base = resolveBaseUrl(params);
+  const base = await resolveBaseUrl(params);
   const page = pageNumber(params.page);
   const slug = String(params.slug || "huangguoduanjuyuanchuang").trim();
   const data = await requestJson(base + "/api/topics/" + encodeURIComponent(slug) + "?page=" + page);
@@ -614,7 +779,7 @@ async function loadTopic(params) {
 
 async function loadTag(params) {
   params = params || {};
-  const base = resolveBaseUrl(params);
+  const base = await resolveBaseUrl(params);
   const page = pageNumber(params.page);
   const tag = String(params.tag || "母子").trim();
   const data = await requestJson(base + "/api/videos/tag/" + encodeURIComponent(tag) + "?page=" + page);
@@ -625,7 +790,7 @@ async function search(params) {
   params = params || {};
   const keyword = String(params.keyword || "").trim();
   if (!keyword) throw new Error("请输入搜索关键词");
-  const base = resolveBaseUrl(params);
+  const base = await resolveBaseUrl(params);
   const page = pageNumber(params.page);
   const data = await requestJson(base + "/api/search?q=" + encodeURIComponent(keyword) + "&page=" + page);
   return buildCards(data && data.items ? data.items : [], base, params);
@@ -659,7 +824,7 @@ async function loadDetail(link) {
   const detail = await requestJson(base + "/api/videos/" + videoId);
   if (!detail || !detail.id) throw new Error("没有找到这部短剧");
 
-  const coverUrl = await resolveCoverUrl(detail.cover, base, { decryptCover: "on" });
+  const coverUrl = await resolveCoverUrl(detail.cover, base, {});
   const rawEpisodes = Array.isArray(detail.episodes) && detail.episodes.length
     ? detail.episodes
     : [{ ep_num: 1, title: "第1集", duration: detail.duration }];
