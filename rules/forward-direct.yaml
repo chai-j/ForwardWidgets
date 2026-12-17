@@ -1,23 +1,23 @@
-# Mihomo (Clash.Meta) 直连规则集 - ForwardWidgets 自动生成 (2026-12-16)
+# Mihomo (Clash.Meta) 直连规则集 - ForwardWidgets 自动生成 (2026-12-17)
 # 规则来源：每日自动爬取黄果短剧发布页 (huangguo88.pages.dev) 与 TVBox 采集站流媒体 CDN，
 # 经阿里 DoH + Cloudflare DoH 双端校验剔除 DNS 污染/失效域名，仅保留未污染高流量直连域名。
 
 payload:
   # 1. 黄果短剧：图床 / 视频流 CDN 与未污染入口
   - DOMAIN-SUFFIX,bustvg.cn
-  - DOMAIN-SUFFIX,ebjztzjm.cc
   - DOMAIN-SUFFIX,gcnvuvpqf.cc
   - DOMAIN-SUFFIX,hfdqcn.cn
   - DOMAIN-SUFFIX,tjyyjk.cn
-  - DOMAIN,d2prlw64zv3q3a.cloudfront.net
+  - DOMAIN,d2f1636icqru0f.cloudfront.net
   # 2. TVBox 常规影视站：未遭 DNS 污染的视频切片 CDN
   - DOMAIN-SUFFIX,bdzybf22.com
   - DOMAIN-SUFFIX,dyttzyv.com
-  - DOMAIN-SUFFIX,fengbao15.com
-  - DOMAIN-SUFFIX,ffzy-online5.com
+  - DOMAIN-SUFFIX,ffzy-bofang.com
+  - DOMAIN-SUFFIX,ffzy-online6.com
   - DOMAIN-SUFFIX,ffzy-play5.com
   - DOMAIN-SUFFIX,hhuus.com
   - DOMAIN-SUFFIX,jisuzyv.com
+  - DOMAIN-SUFFIX,lfthirtytwo.com
   - DOMAIN-SUFFIX,lzv34.com
   - DOMAIN-SUFFIX,rstu6.com
   - DOMAIN-SUFFIX,sbjxc.com
@@ -26,10 +26,14 @@ payload:
   - DOMAIN-SUFFIX,aim3u8.vip
   - DOMAIN-SUFFIX,cdn2020.com
   - DOMAIN-SUFFIX,ckzy3.com
+  - DOMAIN-SUFFIX,ergeirfmdfas.com
   - DOMAIN-SUFFIX,fhv2026.com
   - DOMAIN-SUFFIX,fqaim3u8.vip
+  - DOMAIN-SUFFIX,fqm3u8.cc
   - DOMAIN-SUFFIX,hwzcfz.com
+  - DOMAIN-SUFFIX,jpxm3u8.com
   - DOMAIN-SUFFIX,lajiao2026.com
+  - DOMAIN-SUFFIX,lbpl26.com
   - DOMAIN-SUFFIX,lbsl2026.com
   - DOMAIN-SUFFIX,lsbbf12.com
   - DOMAIN-SUFFIX,qrtuv.com
