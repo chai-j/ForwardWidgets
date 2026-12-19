@@ -1,4 +1,4 @@
-# Mihomo domain behavior 直连规则集 - ForwardWidgets 自动生成 (2026-12-18)
+# Mihomo domain behavior 直连规则集 - ForwardWidgets 自动生成 (2026-12-19)
 payload:
   # 1. 黄果短剧：图床 / 视频流 CDN 与未污染入口
   - '+.bustvg.cn'
@@ -6,11 +6,14 @@ payload:
   - '+.kovhqpvfbfi.cc'
   - '+.qgfhbtzekrm.cc'
   - '+.tjyyjk.cn'
+  - 'd2prlw64zv3q3a.cloudfront.net'
   # 2. TVBox 常规影视站：未遭 DNS 污染的视频切片 CDN
   - '+.bdzybf22.com'
   - '+.bfllvip.com'
+  - '+.ffzy-plays.com'
   - '+.hhuus.com'
   - '+.jisuzyv.com'
+  - '+.lzv34.com'
   - '+.rstu6.com'
   - '+.sbjxc.com'
   # 3. TVBox 福利站：未遭 DNS 污染的视频切片 CDN
@@ -18,13 +21,13 @@ payload:
   - '+.aim3u8.vip'
   - '+.ckzy3.com'
   - '+.didibo2.com'
+  - '+.ergeirfmdfas.com'
   - '+.fhv2026.com'
   - '+.fqaim3u8.vip'
   - '+.heicdn.com'
   - '+.huosucdn.com'
   - '+.hwzcfz.com'
   - '+.lajiao2026.com'
-  - '+.lbpl26.com'
   - '+.lbsl2026.com'
   - '+.lsbbf12.com'
   - '+.senlin2026.com'
@@ -32,12 +35,11 @@ payload:
   - '+.sysl2026.com'
   - '+.v155p.com'
   - '+.vostrely.com'
-  - '+.xbduanju2026.com'
+  - '+.xbv2608.com'
   # 4. 非污染且非 Cloudflare 的直连采集站 API
   - 'aosikazy.com'
   - 'apilj.com'
   - 'caiji.dyttzyapi.com'
-  - 'caiji.maotaizy.cc'
   - 'cj.lziapi.com'
   - 'ffzy5.tv'
   - 'fhapi9.com'
