@@ -1,31 +1,32 @@
-# Mihomo (Clash.Meta) 直连规则集 - ForwardWidgets 自动生成 (2026-12-23)
+# Mihomo (Clash.Meta) 直连规则集 - ForwardWidgets 自动生成 (2026-12-24)
 # 规则来源：每日自动爬取黄果短剧发布页 (huangguo88.pages.dev) 与 TVBox 采集站流媒体 CDN，
 # 经阿里 DoH + Cloudflare DoH 双端校验剔除 DNS 污染/失效域名，仅保留未污染高流量直连域名。
 
 payload:
   # 1. 黄果短剧：图床 / 视频流 CDN 与未污染入口
   - DOMAIN-SUFFIX,bustvg.cn
-  - DOMAIN-SUFFIX,fsiczmhnrk.cc
   - DOMAIN-SUFFIX,hfdqcn.cn
   - DOMAIN-SUFFIX,rrnmegwguz.cc
   - DOMAIN-SUFFIX,tjyyjk.cn
+  - DOMAIN-SUFFIX,tsfvpxodxtk.cc
+  - DOMAIN,d2f1636icqru0f.cloudfront.net
   # 2. TVBox 常规影视站：未遭 DNS 污染的视频切片 CDN
   - DOMAIN-SUFFIX,bdzybf22.com
+  - DOMAIN-SUFFIX,dytt-cine.com
+  - DOMAIN-SUFFIX,dyttplay1.com
+  - DOMAIN-SUFFIX,fengbao14.com
   - DOMAIN-SUFFIX,ffzy-plays.com
-  - DOMAIN-SUFFIX,ffzy-ting.com
   - DOMAIN-SUFFIX,hhuus.com
   - DOMAIN-SUFFIX,jisuzyv.com
-  - DOMAIN-SUFFIX,lfthirtytwo.com
-  - DOMAIN-SUFFIX,lzcdn27.com
+  - DOMAIN-SUFFIX,lzv34.com
   - DOMAIN-SUFFIX,rstu6.com
   - DOMAIN-SUFFIX,sbjxc.com
   # 3. TVBox 福利站：未遭 DNS 污染的视频切片 CDN
-  - DOMAIN-SUFFIX,97img.com
+  - DOMAIN-SUFFIX,cdn2020.com
   - DOMAIN-SUFFIX,ckzy3.com
   - DOMAIN-SUFFIX,didibo2.com
-  - DOMAIN-SUFFIX,ergeirfmdfas.com
   - DOMAIN-SUFFIX,fhv2026.com
-  - DOMAIN-SUFFIX,fqm3u8.cc
+  - DOMAIN-SUFFIX,fqaim3u8.vip
   - DOMAIN-SUFFIX,heicdn.com
   - DOMAIN-SUFFIX,huosucdn.com
   - DOMAIN-SUFFIX,hwzcfz.com
@@ -38,6 +39,7 @@ payload:
   - DOMAIN-SUFFIX,sysl2026.com
   - DOMAIN-SUFFIX,v155p.com
   - DOMAIN-SUFFIX,vostrely.com
+  - DOMAIN-SUFFIX,xbcdn12.com
   # 4. 非污染且非 Cloudflare 的直连采集站 API
   - DOMAIN,aosikazy.com
   - DOMAIN,apilj.com
