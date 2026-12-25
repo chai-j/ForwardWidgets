@@ -6,34 +6,30 @@ payload:
   # 1. 黄果短剧：图床 / 视频流 CDN 与未污染入口
   - DOMAIN-SUFFIX,bnghgs.cn
   - DOMAIN-SUFFIX,bustvg.cn
+  - DOMAIN-SUFFIX,cauwveawp.cc
   - DOMAIN-SUFFIX,hfdqcn.cn
-  - DOMAIN-SUFFIX,sugkkcrg.cc
   - DOMAIN-SUFFIX,tjyyjk.cn
-  - DOMAIN-SUFFIX,vsfqjdva.cc
-  - DOMAIN,d2prlw64zv3q3a.cloudfront.net
   # 2. TVBox 常规影视站：未遭 DNS 污染的视频切片 CDN
   - DOMAIN-SUFFIX,bdzybf22.com
   - DOMAIN-SUFFIX,dyttzyv.com
-  - DOMAIN-SUFFIX,fengbao14.com
-  - DOMAIN-SUFFIX,fengbao15.com
+  - DOMAIN-SUFFIX,ffzy-bofang.com
+  - DOMAIN-SUFFIX,ffzy-plays.com
+  - DOMAIN-SUFFIX,ffzy-plays50.com
   - DOMAIN-SUFFIX,hhuus.com
   - DOMAIN-SUFFIX,jisuzyv.com
   - DOMAIN-SUFFIX,lzv34.com
   - DOMAIN-SUFFIX,rstu6.com
   - DOMAIN-SUFFIX,sbjxc.com
   # 3. TVBox 福利站：未遭 DNS 污染的视频切片 CDN
-  - DOMAIN-SUFFIX,97img.com
   - DOMAIN-SUFFIX,aim3u8.vip
+  - DOMAIN-SUFFIX,cdn2020.com
   - DOMAIN-SUFFIX,ckzy3.com
   - DOMAIN-SUFFIX,didibo2.com
-  - DOMAIN-SUFFIX,ergeirfmdfas.com
   - DOMAIN-SUFFIX,fhv2026.com
   - DOMAIN-SUFFIX,fqaim3u8.vip
-  - DOMAIN-SUFFIX,fqm3u8.cc
   - DOMAIN-SUFFIX,heicdn.com
   - DOMAIN-SUFFIX,huosucdn.com
   - DOMAIN-SUFFIX,hwzcfz.com
-  - DOMAIN-SUFFIX,jpxm3u8.com
   - DOMAIN-SUFFIX,lajiao2026.com
   - DOMAIN-SUFFIX,lbsl2026.com
   - DOMAIN-SUFFIX,lsbbf12.com
@@ -45,8 +41,10 @@ payload:
   - DOMAIN-SUFFIX,xbcdn12.com
   # 4. 非污染且非 Cloudflare 的直连采集站 API
   - DOMAIN,aosikazy.com
+  - DOMAIN,api.xiaojizy.live
   - DOMAIN,apilj.com
   - DOMAIN,caiji.dyttzyapi.com
+  - DOMAIN,caiji.maotaizy.cc
   - DOMAIN,cj.lziapi.com
   - DOMAIN,ffzy5.tv
   - DOMAIN,fhapi9.com
