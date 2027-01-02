@@ -1,7 +1,7 @@
 var WidgetMetadata = {
   id: "chai.huangguoai",
   title: "黄果短剧",
-  version: "1.3.0",
+  version: "1.3.1",
   requiredVersion: "0.0.6",
   description: "黄果短剧（huangguoai.com）AI短剧、漫剧、榜单、专题、热门题材、搜索与播放；支持 huangguo88.pages.dev 自动抓线、HTTP 解密代理与内置 AES 解密。",
   author: "chai-j",
@@ -210,7 +210,6 @@ var FALLBACK_ORIGINS = [
 ];
 var COVER_AES_KEY = "f5d965df75336270";
 var COVER_AES_IV = "97b60394abc2fbe1";
-var IMAGE_HOST_HINT = /\.(hfdqcn\.cn|eisees\.com|aluxvl\.cn)$/i;
 var B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 var B64_LOOKUP = new Int16Array(128).fill(-1);
 for (let i = 0; i < B64_CHARS.length; i++) B64_LOOKUP[B64_CHARS.charCodeAt(i)] = i;
@@ -412,11 +411,6 @@ function detectImageMime(bytes, fallbackUrl) {
   return "";
 }
 
-function hostOf(url) {
-  const m = /^https?:\/\/([^/:]+)/i.exec(String(url || ""));
-  return m ? m[1] : "";
-}
-
 function effectiveCoverConfig(params) {
   let mode = String(params && params.coverMode ? params.coverMode : "").trim();
   let proxy = String(params && params.coverProxyUrl ? params.coverProxyUrl : "").trim();
@@ -448,7 +442,8 @@ async function resolveCoverUrl(rawUrl, base, params) {
   if (!url) return "";
   const cfg = effectiveCoverConfig(params);
   if (cfg.coverMode === "proxy") return applyCoverProxy(url, cfg.coverProxyUrl);
-  if (cfg.coverMode !== "decrypt" || !IMAGE_HOST_HINT.test(hostOf(url))) return url;
+  if (cfg.coverMode !== "decrypt") return url;
+  if (/^https?:\/\/(huangguoai\.com|d2f1636icqru0f\.cloudfront\.net|d2prlw64zv3q3a\.cloudfront\.net)\/static\//i.test(url)) return url;
   try {
     const res = await Widget.http.request({
       url: url,
